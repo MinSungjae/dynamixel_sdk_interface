@@ -7,6 +7,40 @@ namespace
 {
     constexpr double TWO_PI = 6.28318530717958647692;
     constexpr uint8_t NO_DEVICE_ID = 0xFF;
+
+    using namespace DXL_MODEL_CONSTANTS;
+
+    struct XSeriesModel
+    {
+        uint16_t number;
+        const char* name;
+        DXL_MODEL_FAMILY family;
+    };
+
+    constexpr XSeriesModel XC_XL_MODELS[] =
+    {
+        {XL320_MODEL_NUMBER, "XL-320", DXL_MODEL_FAMILY::XL320},
+        {XL430_W250_MODEL_NUMBER, "XL430-W250-T", DXL_MODEL_FAMILY::XX_LOAD},
+        {XC430_W150_MODEL_NUMBER, "XC430-W150-T / XC430-T150BB-T", DXL_MODEL_FAMILY::XX_LOAD},
+        {XC430_W240_MODEL_NUMBER, "XC430-W240-T / XC430-T240BB-T", DXL_MODEL_FAMILY::XX_LOAD},
+        {DUAL_XL430_W250_MODEL_NUMBER, "2XL430-W250-T", DXL_MODEL_FAMILY::XX_LOAD},
+        {DUAL_XC430_W250_MODEL_NUMBER, "2XC430-W250-T", DXL_MODEL_FAMILY::XX_LOAD},
+        {XL330_M077_MODEL_NUMBER, "XL330-M077-T", DXL_MODEL_FAMILY::XX},
+        {XL330_M288_MODEL_NUMBER, "XL330-M288-T", DXL_MODEL_FAMILY::XX},
+        {XC330_T181_MODEL_NUMBER, "XC330-T181-T", DXL_MODEL_FAMILY::XX},
+        {XC330_T288_MODEL_NUMBER, "XC330-T288-T", DXL_MODEL_FAMILY::XX},
+        {XC330_M181_MODEL_NUMBER, "XC330-M181-T", DXL_MODEL_FAMILY::XX},
+        {XC330_M288_MODEL_NUMBER, "XC330-M288-T", DXL_MODEL_FAMILY::XX},
+    };
+
+    const XSeriesModel* findXcXlModel(uint16_t number)
+    {
+        for(const auto& model : XC_XL_MODELS)
+            if(model.number == number)
+                return &model;
+        return nullptr;
+    }
+
 }
 
 DYNAMIXEL_SDK_INTERFACE::DYNAMIXEL_SDK_INTERFACE(const char* device_name, unsigned int baudrate)
@@ -658,6 +692,31 @@ bool DYNAMIXEL_SDK_INTERFACE::getRegisterInfo(
     DXL_CONTROL_ITEM item,
     DXL_REGISTER_INFO& info) const
 {
+    RegisterDetails details;
+    if(!resolveRegister(family, item, details))
+        return false;
+    info = details;
+    return true;
+}
+
+bool DYNAMIXEL_SDK_INTERFACE::getRegisterInfoForDevice(
+    uint8_t ID,
+    DXL_CONTROL_ITEM item,
+    DXL_REGISTER_INFO& info) const
+{
+    RegisterDetails details;
+    if(!resolveRegister(ID, item, details))
+        return false;
+    info = details;
+    return true;
+}
+
+bool DYNAMIXEL_SDK_INTERFACE::resolveRegister(
+    DXL_MODEL_FAMILY family,
+    DXL_CONTROL_ITEM item,
+    RegisterDetails& info) const
+{
+    info = RegisterDetails();
     const auto set_info = [&info](uint16_t address, uint8_t size, bool is_signed) -> bool
     {
         info.address = address;
@@ -801,6 +860,72 @@ bool DYNAMIXEL_SDK_INTERFACE::getRegisterInfo(
         }
     }
 
+    if(family == DXL_MODEL_FAMILY::XX_LOAD)
+    {
+        switch(item)
+        {
+            case DXL_CONTROL_ITEM::CURRENT_LIMIT:
+            case DXL_CONTROL_ITEM::GOAL_CURRENT:
+            case DXL_CONTROL_ITEM::PRESENT_CURRENT:
+            case DXL_CONTROL_ITEM::ACCELERATION_LIMIT:
+                return false;
+            case DXL_CONTROL_ITEM::PRESENT_LOAD:
+                return set_read_only(ADDR_XX_PRESENT_LOAD, SIZE_XX_PRESENT_LOAD, true);
+            default:
+                return resolveRegister(DXL_MODEL_FAMILY::XX, item, info);
+        }
+    }
+
+    if(family == DXL_MODEL_FAMILY::XL320)
+    {
+        namespace XL320 = DYNAMIXEL::XL320;
+        const auto set_limited = [&info](uint16_t address, uint8_t size, int32_t maximum,
+                                        bool writable, bool directional) -> bool
+        {
+            info.address = address;
+            info.size = size;
+            info.maximum_value = maximum;
+            info.writable = writable;
+            info.is_signed = directional;
+            info.sign_magnitude = directional;
+            return true;
+        };
+        switch(item)
+        {
+            case DXL_CONTROL_ITEM::MODEL_NUMBER: return set_read_only(XL320::MODEL_NUMBER, 2, false);
+            case DXL_CONTROL_ITEM::FIRMWARE_VERSION: return set_read_only(XL320::FIRMWARE_VERSION, 1, false);
+            case DXL_CONTROL_ITEM::ID: return set_info(XL320::ID, 1, false);
+            case DXL_CONTROL_ITEM::BAUD_RATE: return set_info(XL320::BAUD_RATE, 1, false);
+            case DXL_CONTROL_ITEM::RETURN_DELAY_TIME: return set_info(XL320::RETURN_DELAY_TIME, 1, false);
+            case DXL_CONTROL_ITEM::MIN_POSITION_LIMIT: return set_limited(XL320::CW_ANGLE_LIMIT, 2, XL320::MAX_MAGNITUDE, true, false);
+            case DXL_CONTROL_ITEM::MAX_POSITION_LIMIT: return set_limited(XL320::CCW_ANGLE_LIMIT, 2, XL320::MAX_MAGNITUDE, true, false);
+            case DXL_CONTROL_ITEM::OPERATING_MODE: return set_limited(XL320::CONTROL_MODE, 1, XL320::JOINT_MODE, true, false);
+            case DXL_CONTROL_ITEM::TEMPERATURE_LIMIT: return set_info(XL320::TEMPERATURE_LIMIT, 1, false);
+            case DXL_CONTROL_ITEM::MIN_VOLTAGE_LIMIT: return set_info(XL320::MIN_VOLTAGE_LIMIT, 1, false);
+            case DXL_CONTROL_ITEM::MAX_VOLTAGE_LIMIT: return set_info(XL320::MAX_VOLTAGE_LIMIT, 1, false);
+            case DXL_CONTROL_ITEM::MAX_TORQUE: return set_limited(XL320::MAX_TORQUE, 2, XL320::MAX_MAGNITUDE, true, false);
+            case DXL_CONTROL_ITEM::STATUS_RETURN_LEVEL: return set_info(XL320::STATUS_RETURN_LEVEL, 1, false);
+            case DXL_CONTROL_ITEM::SHUTDOWN: return set_info(XL320::SHUTDOWN, 1, false);
+            case DXL_CONTROL_ITEM::TORQUE_ENABLE: return set_limited(XL320::TORQUE_ENABLE, 1, 1, true, false);
+            case DXL_CONTROL_ITEM::LED: return set_limited(XL320::LED, 1, 7, true, false);
+            case DXL_CONTROL_ITEM::POSITION_D_GAIN: return set_limited(XL320::POSITION_D_GAIN, 1, 254, true, false);
+            case DXL_CONTROL_ITEM::POSITION_I_GAIN: return set_limited(XL320::POSITION_I_GAIN, 1, 254, true, false);
+            case DXL_CONTROL_ITEM::POSITION_P_GAIN: return set_limited(XL320::POSITION_P_GAIN, 1, 254, true, false);
+            case DXL_CONTROL_ITEM::GOAL_POSITION: return set_limited(XL320::GOAL_POSITION, 2, XL320::MAX_MAGNITUDE, true, false);
+            case DXL_CONTROL_ITEM::MOVING_SPEED: return set_limited(XL320::MOVING_SPEED, 2, XL320::MAX_MAGNITUDE, true, true);
+            case DXL_CONTROL_ITEM::TORQUE_LIMIT: return set_limited(XL320::TORQUE_LIMIT, 2, XL320::MAX_MAGNITUDE, true, false);
+            case DXL_CONTROL_ITEM::PRESENT_POSITION: return set_read_only(XL320::PRESENT_POSITION, 2, false);
+            case DXL_CONTROL_ITEM::PRESENT_SPEED: return set_limited(XL320::PRESENT_SPEED, 2, XL320::MAX_MAGNITUDE, false, true);
+            case DXL_CONTROL_ITEM::PRESENT_LOAD: return set_limited(XL320::PRESENT_LOAD, 2, XL320::MAX_MAGNITUDE, false, true);
+            case DXL_CONTROL_ITEM::PRESENT_INPUT_VOLTAGE: return set_read_only(XL320::PRESENT_VOLTAGE, 1, false);
+            case DXL_CONTROL_ITEM::PRESENT_TEMPERATURE: return set_read_only(XL320::PRESENT_TEMPERATURE, 1, false);
+            case DXL_CONTROL_ITEM::REGISTERED_INSTRUCTION: return set_read_only(XL320::REGISTERED_INSTRUCTION, 1, false);
+            case DXL_CONTROL_ITEM::MOVING: return set_read_only(XL320::MOVING, 1, false);
+            case DXL_CONTROL_ITEM::HARDWARE_ERROR_STATUS: return set_read_only(XL320::HARDWARE_ERROR_STATUS, 1, false);
+            default: return false;
+        }
+    }
+
     if(family == DXL_MODEL_FAMILY::XX)
     {
         switch(item)
@@ -911,21 +1036,52 @@ bool DYNAMIXEL_SDK_INTERFACE::getRegisterInfo(
     }
 }
 
+bool DYNAMIXEL_SDK_INTERFACE::resolveRegister(
+    uint8_t ID,
+    DXL_CONTROL_ITEM item,
+    RegisterDetails& info) const
+{
+    // Address 40 is reserved on the XC/XL330 models. Keep the common XX map
+    // available for other models and callers that explicitly select it.
+    if(item == DXL_CONTROL_ITEM::ACCELERATION_LIMIT)
+    {
+        std::lock_guard<std::mutex> lock(device_mutex_);
+        const auto device = devices_.find(ID);
+        if(device != devices_.end() && device->second.family == DXL_MODEL_FAMILY::XX
+           && findXcXlModel(device->second.model_number))
+        {
+            info = RegisterDetails();
+            return false;
+        }
+    }
+    return resolveRegister(getModelFamily(ID), item, info);
+}
+
 bool DYNAMIXEL_SDK_INTERFACE::supportsControlItem(uint8_t ID, DXL_CONTROL_ITEM item) const
 {
-    DXL_REGISTER_INFO info;
-    return getRegisterInfo(getModelFamily(ID), item, info);
+    RegisterDetails info;
+    return resolveRegister(ID, item, info);
 }
 
 bool DYNAMIXEL_SDK_INTERFACE::isControlItemWritable(uint8_t ID, DXL_CONTROL_ITEM item) const
 {
-    DXL_REGISTER_INFO info;
-    return getRegisterInfo(getModelFamily(ID), item, info) && info.writable;
+    RegisterDetails info;
+    return resolveRegister(ID, item, info) && info.writable;
 }
 
 bool DYNAMIXEL_SDK_INTERFACE::supportsOperatingMode(uint8_t ID, DXL_OPERATING_MODE mode) const
 {
     const DXL_MODEL_FAMILY family = getModelFamily(ID);
+    if(family == DXL_MODEL_FAMILY::XL320)
+        return mode == DXL_OPERATING_MODE::VELOCITY_CONTROL_MODE
+            || mode == DXL_OPERATING_MODE::POSITION_CONTROL_MODE;
+
+    if(family == DXL_MODEL_FAMILY::XX_LOAD)
+        return mode == DXL_OPERATING_MODE::VELOCITY_CONTROL_MODE
+            || mode == DXL_OPERATING_MODE::POSITION_CONTROL_MODE
+            || mode == DXL_OPERATING_MODE::EXTENDED_POSITION_MODE
+            || mode == DXL_OPERATING_MODE::PWM_CONTROL_MODE;
+
     if(family == DXL_MODEL_FAMILY::HX)
     {
         return mode == DXL_OPERATING_MODE::CURRENT_CONTROL_MODE
@@ -943,13 +1099,21 @@ bool DYNAMIXEL_SDK_INTERFACE::supportsOperatingMode(uint8_t ID, DXL_OPERATING_MO
             || mode == DXL_OPERATING_MODE::PWM_CONTROL_MODE;
     }
 
-    return true;
+    return mode == DXL_OPERATING_MODE::CURRENT_CONTROL_MODE
+        || mode == DXL_OPERATING_MODE::VELOCITY_CONTROL_MODE
+        || mode == DXL_OPERATING_MODE::POSITION_CONTROL_MODE
+        || mode == DXL_OPERATING_MODE::EXTENDED_POSITION_MODE
+        || mode == DXL_OPERATING_MODE::CURRENT_POSITION_MODE
+        || mode == DXL_OPERATING_MODE::PWM_CONTROL_MODE;
 }
 
 uint32_t DYNAMIXEL_SDK_INTERFACE::encodeRegisterValue(
     int32_t value,
-    const DXL_REGISTER_INFO& info)
+    const RegisterDetails& info)
 {
+    if(info.sign_magnitude)
+        return value < 0 ? DYNAMIXEL::XL320::DIRECTION_BIT | static_cast<uint32_t>(-value)
+                         : static_cast<uint32_t>(value);
     if(info.size == 1)
         return static_cast<uint8_t>(value);
     if(info.size == 2)
@@ -959,8 +1123,13 @@ uint32_t DYNAMIXEL_SDK_INTERFACE::encodeRegisterValue(
 
 int32_t DYNAMIXEL_SDK_INTERFACE::decodeRegisterValue(
     uint32_t value,
-    const DXL_REGISTER_INFO& info)
+    const RegisterDetails& info)
 {
+    if(info.sign_magnitude)
+    {
+        const auto magnitude = static_cast<int32_t>(value & DYNAMIXEL::XL320::MAX_MAGNITUDE);
+        return value & DYNAMIXEL::XL320::DIRECTION_BIT ? -magnitude : magnitude;
+    }
     if(info.size == 1)
         return info.is_signed ? static_cast<int8_t>(value) : static_cast<uint8_t>(value);
     if(info.size == 2)
@@ -970,8 +1139,11 @@ int32_t DYNAMIXEL_SDK_INTERFACE::decodeRegisterValue(
 
 bool DYNAMIXEL_SDK_INTERFACE::isRegisterValueValid(
     int32_t value,
-    const DXL_REGISTER_INFO& info)
+    const RegisterDetails& info)
 {
+    if(value > info.maximum_value || (info.sign_magnitude && value < -info.maximum_value))
+        return false;
+
     if(info.size == 1)
     {
         if(info.is_signed)
@@ -999,8 +1171,8 @@ bool DYNAMIXEL_SDK_INTERFACE::writeControlItem(
     DXL_CONTROL_ITEM item,
     int32_t DATA)
 {
-    DXL_REGISTER_INFO info;
-    if(!getRegisterInfo(getModelFamily(ID), item, info))
+    RegisterDetails info;
+    if(!resolveRegister(ID, item, info))
     {
         setResult(DXL_INTERFACE_STATUS::UNSUPPORTED, "writeControlItem", ID, COMM_NOT_AVAILABLE);
         return false;
@@ -1035,8 +1207,8 @@ bool DYNAMIXEL_SDK_INTERFACE::readControlItem(
     DXL_CONTROL_ITEM item,
     int32_t& DATA)
 {
-    DXL_REGISTER_INFO info;
-    if(!getRegisterInfo(getModelFamily(ID), item, info))
+    RegisterDetails info;
+    if(!resolveRegister(ID, item, info))
     {
         setResult(DXL_INTERFACE_STATUS::UNSUPPORTED, "readControlItem", ID, COMM_NOT_AVAILABLE);
         return false;
@@ -1089,10 +1261,10 @@ bool DYNAMIXEL_SDK_INTERFACE::writeControlItemGroup(
         return true;
     }
 
-    std::vector<DXL_REGISTER_INFO> registers(IDs.size());
+    std::vector<RegisterDetails> registers(IDs.size());
     for(size_t idx = 0; idx < IDs.size(); ++idx)
     {
-        if(!getRegisterInfo(getModelFamily(IDs[idx]), item, registers[idx]))
+        if(!resolveRegister(IDs[idx], item, registers[idx]))
         {
             setResult(DXL_INTERFACE_STATUS::UNSUPPORTED, "writeControlItems", IDs[idx], COMM_NOT_AVAILABLE);
             return false;
@@ -1147,10 +1319,10 @@ bool DYNAMIXEL_SDK_INTERFACE::readControlItemGroup(
         return true;
     }
 
-    std::vector<DXL_REGISTER_INFO> registers(IDs.size());
+    std::vector<RegisterDetails> registers(IDs.size());
     for(size_t idx = 0; idx < IDs.size(); ++idx)
     {
-        if(!getRegisterInfo(getModelFamily(IDs[idx]), item, registers[idx]))
+        if(!resolveRegister(IDs[idx], item, registers[idx]))
         {
             setResult(DXL_INTERFACE_STATUS::UNSUPPORTED, "readControlItems", IDs[idx], COMM_NOT_AVAILABLE);
             return false;
@@ -1222,8 +1394,8 @@ bool DYNAMIXEL_SDK_INTERFACE::writeControlItemsChecked(
 
     for(size_t idx = 0; idx < IDs.size(); ++idx)
     {
-        DXL_REGISTER_INFO info;
-        if(!getRegisterInfo(getModelFamily(IDs[idx]), item, info) || !info.writable)
+        RegisterDetails info;
+        if(!resolveRegister(IDs[idx], item, info) || !info.writable)
         {
             setResult(DXL_INTERFACE_STATUS::UNSUPPORTED, "writeControlItemsChecked", IDs[idx], COMM_NOT_AVAILABLE);
             return false;
@@ -1408,6 +1580,28 @@ bool DYNAMIXEL_SDK_INTERFACE::makeDeviceInfoForModelNumber(
     DXL_DEVICE_INFO& info)
 {
     DXL_DEVICE_INFO detected;
+    if(const auto* model = findXcXlModel(model_number))
+    {
+        if(model->family == DXL_MODEL_FAMILY::XL320)
+        {
+            // Moving Speed and Present Speed have different units in Joint
+            // and Wheel modes. A fixed RPM scale would mislabel Wheel data.
+            detected.position_resolution = DXL_MODEL_CONSTANTS::XL320_POSITION_RESOLUTION;
+        }
+        else
+        {
+            detected = makeCommonXSeriesDeviceInfo();
+            if(model->family == DXL_MODEL_FAMILY::XX)
+                detected.current_unit_ampere = DXL_MODEL_CONSTANTS::XC_XL330_CURRENT_UNIT_AMPERE;
+        }
+        detected.family = model->family;
+        detected.family_configured = true;
+        detected.model_number = model->number;
+        detected.model_name = model->name;
+        info = detected;
+        return true;
+    }
+
     switch(model_number)
     {
         case DXL_MODEL_CONSTANTS::PH54_200_MODEL_NUMBER:
@@ -1639,7 +1833,7 @@ bool DYNAMIXEL_SDK_INTERFACE::turnPxLed(
 
 bool DYNAMIXEL_SDK_INTERFACE::setLedGeneral(uint8_t ID, bool enabled)
 {
-    if(getModelFamily(ID) == DXL_MODEL_FAMILY::XX)
+    if(supportsControlItem(ID, DXL_CONTROL_ITEM::LED))
         return writeControlItem(ID, DXL_CONTROL_ITEM::LED, enabled ? 1 : 0);
 
     const uint8_t value = enabled ? 255 : 0;
@@ -1652,7 +1846,16 @@ bool DYNAMIXEL_SDK_INTERFACE::setRgbLedGeneral(
     uint8_t green,
     uint8_t blue)
 {
-    if(getModelFamily(ID) == DXL_MODEL_FAMILY::XX)
+    const auto family = getModelFamily(ID);
+    if(family == DXL_MODEL_FAMILY::XL320)
+    {
+        namespace XL320 = DYNAMIXEL::XL320;
+        const int32_t color = (red ? XL320::LED_RED : 0)
+                            | (green ? XL320::LED_GREEN : 0)
+                            | (blue ? XL320::LED_BLUE : 0);
+        return writeControlItem(ID, DXL_CONTROL_ITEM::LED, color);
+    }
+    if(family == DXL_MODEL_FAMILY::XX || family == DXL_MODEL_FAMILY::XX_LOAD)
     {
         setResult(DXL_INTERFACE_STATUS::UNSUPPORTED, "setRgbLedGeneral", ID, COMM_NOT_AVAILABLE);
         return false;
@@ -1683,6 +1886,8 @@ bool DYNAMIXEL_SDK_INTERFACE::changeOperatingModeGeneral(
         setResult(DXL_INTERFACE_STATUS::UNSUPPORTED, "changeOperatingModeGeneral", ID, COMM_NOT_AVAILABLE);
         return false;
     }
+    if(mode == DXL_OPERATING_MODE::POSITION_CONTROL_MODE && getModelFamily(ID) == DXL_MODEL_FAMILY::XL320)
+        return writeControlItem(ID, DXL_CONTROL_ITEM::OPERATING_MODE, DYNAMIXEL::XL320::JOINT_MODE);
     return writeControlItem(ID, DXL_CONTROL_ITEM::OPERATING_MODE, static_cast<int32_t>(mode));
 }
 

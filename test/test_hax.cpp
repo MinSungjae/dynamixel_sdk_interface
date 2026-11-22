@@ -138,6 +138,18 @@ int main()
     CHECK(legacy.family == DXL_MODEL_FAMILY::HX && legacy.position_resolution == 501923.0);
     CHECK(DYNAMIXEL_SDK_INTERFACE::makeDeviceInfoForModelNumber(54024, legacy));
     CHECK(legacy.family == DXL_MODEL_FAMILY::HX);
+    DXL_DEVICE_INFO xc330;
+    CHECK(DYNAMIXEL_SDK_INTERFACE::makeDeviceInfoForModelNumber(1220, xc330));
+    CHECK(xc330.model_name == "XC330-T288-T");
+    CHECK(xc330.family == DXL_MODEL_FAMILY::XX && xc330.family_configured);
+    CHECK(xc330.position_resolution == 4096.0);
+    CHECK(xc330.velocity_unit_rpm == 0.229);
+    CHECK(xc330.profile_velocity_unit_rpm == 0.229);
+    interface.setDeviceInfo(2, xc330);
+    CHECK(interface.supportsOperatingMode(2, DXL_OPERATING_MODE::CURRENT_POSITION_MODE));
+    double xc330_current = 0.0;
+    CHECK(interface.rawCurrentToAmpere(2, -75, xc330_current));
+    CHECK(std::abs(xc330_current + 0.075) < 1e-9);
     // Header namespace and macro interfaces agree; indirect range endpoints match.
     CHECK(DYNAMIXEL::HAX::GOAL_POSITION == ADDR_HAX_GOAL_POSITION);
     CHECK(ADDR_HAX_INDIRECT_ADDRESS_128 == ADDR_HAX_INDIRECT_ADDRESS_1 + 2 * 127);

@@ -240,8 +240,8 @@ Bulk Write success confirms packet transmission, not per-device acceptance. Use 
 
 `DXL_MODEL_FAMILY` selects the control-table layout:
 
-All four address headers provide typed C++11 constants under `DYNAMIXEL::PX`,
-`DYNAMIXEL::HX`, `DYNAMIXEL::XX`, or `DYNAMIXEL::HAX` (for example,
+The address headers provide typed C++11 constants under `DYNAMIXEL::PX`,
+`DYNAMIXEL::HX`, `DYNAMIXEL::XX`, `DYNAMIXEL::HAX`, or `DYNAMIXEL::XL320` (for example,
 `DYNAMIXEL::HX::GOAL_POSITION` and `DYNAMIXEL::XX::SIZE_GOAL_POSITION`). Each header
 can be included on its own. Existing numeric `ADDR_*` / `SIZE_*` macros remain
 available, including use in preprocessor conditions.
@@ -249,7 +249,9 @@ available, including use in preprocessor conditions.
 - `PX`: DYNAMIXEL-P / PRO+ layout
 - `HX`: legacy DYNAMIXEL PRO H layout
 - `HAX`: DYNAMIXEL PRO H with Advanced firmware, model suffix `R(A)`
-- `XX`: common X-series layout
+- `XX`: common X-series layout, including current-sensing XC330/XL330
+- `XX_LOAD`: XC430/XL430 layout with signed Present Load at address 126
+- `XL320`: separate XL-320 Protocol 2.0 layout
 
 The family alone is sufficient for raw register commands. Physical-unit conversion additionally requires exact model metadata because products sharing a control table can have different position resolution, velocity scale, and current scale.
 
@@ -257,6 +259,18 @@ Built-in model-number mappings:
 
 | Model number | Model | Family | Position resolution (pulse/rev) |
 | ---: | --- | --- | ---: |
+| `350` | XL-320 | XL320 | 1,228.8 equivalent |
+| `1060` | XL430-W250-T | XX_LOAD | 4,096 |
+| `1070` | XC430-W150-T / XC430-T150BB-T | XX_LOAD | 4,096 |
+| `1080` | XC430-W240-T / XC430-T240BB-T | XX_LOAD | 4,096 |
+| `1090` | 2XL430-W250-T | XX_LOAD | 4,096 |
+| `1160` | 2XC430-W250-T | XX_LOAD | 4,096 |
+| `1190` | XL330-M077-T | XX | 4,096 |
+| `1200` | XL330-M288-T | XX | 4,096 |
+| `1210` | XC330-T181-T | XX | 4,096 |
+| `1220` | XC330-T288-T | XX | 4,096 |
+| `1230` | XC330-M181-T | XX | 4,096 |
+| `1240` | XC330-M288-T | XX | 4,096 |
 | `2020` | PH54-200-S500-R | PX | 1,003,846 |
 | `2010` | PH54-100-S500-R | PX | 1,003,846 |
 | `2000` | PH42-020-S300-R | PX | 607,500 |
@@ -268,6 +282,35 @@ Built-in model-number mappings:
 | `54025` | H54-200-S500-R(A) | HAX | 1,003,846 |
 | `53769` | H54-100-S500-R(A) | HAX | 1,003,846 |
 | `51201` | H42-20-S300-R(A) | HAX | 607,500 |
+
+### XC and XL series
+
+Use `detectAndConfigureDevice()` per bus ID. The two XC430 BB variants share
+their model numbers with their respective XC430-W variants, so Ping reports
+the shared identity. Each side of a dual 2XC430 or 2XL430 is addressed by its
+configured bus ID. This interface uses Protocol 2.0.
+
+- XC330 and XL330 use 4,096 counts/revolution, 0.229 rpm per velocity unit,
+  and 1 mA per current unit. They include Current and Current-based Position
+  control modes.
+- XC430, XL430, 2XC430, and 2XL430 provide `PRESENT_LOAD` as a signed value
+  in 0.1% units. Current items and modes are unsupported for these models.
+- XL-320 uses 10-bit position counts over a nominal 300° range. Its
+  `MOVING_SPEED`, `PRESENT_SPEED`, and `PRESENT_LOAD` use a direction bit;
+  the logical item API exposes signed magnitudes. Speed units depend on
+  Joint/Wheel mode, so the fixed RPM conversion helpers are unavailable for
+  XL-320. Use `changeOperatingModeGeneral()` for the native mode encoding.
+
+Use `getRegisterInfoForDevice()` or `supportsControlItem()` after detection
+to check model-specific items. The family-only `getRegisterInfo()` overload
+reports the shared table. Firmware-dependent registers can still require a
+compatible firmware revision.
+
+References: [ROBOTIS model list](https://emanual.robotis.com/docs/en/dxl/),
+[XC330-T288-T](https://emanual.robotis.com/docs/en/dxl/x/xc330-t288/),
+[XL330-M288-T](https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/),
+[XC430-W240-T](https://emanual.robotis.com/docs/en/dxl/x/xc430-w240/),
+[XL-320](https://emanual.robotis.com/docs/en/dxl/x/xl320/).
 
 ### PRO H-series Advanced firmware (R(A))
 

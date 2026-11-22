@@ -38,6 +38,9 @@ if(BUILD_TESTING AND (DYNAMIXEL_ROS_VERSION STREQUAL "2" OR CATKIN_ENABLE_TESTIN
   add_executable(dynamixel_hax_control_table_test test/test_hax.cpp)
   target_link_libraries(dynamixel_hax_control_table_test PRIVATE ${PROJECT_NAME})
   add_test(NAME dynamixel_hax_control_table COMMAND dynamixel_hax_control_table_test)
+  add_executable(dynamixel_xc_xl_control_table_test test/test_xc_xl.cpp)
+  target_link_libraries(dynamixel_xc_xl_control_table_test PRIVATE ${PROJECT_NAME})
+  add_test(NAME dynamixel_xc_xl_control_table COMMAND dynamixel_xc_xl_control_table_test)
 endif()
 
 if(DYNAMIXEL_ROS_VERSION STREQUAL "1")

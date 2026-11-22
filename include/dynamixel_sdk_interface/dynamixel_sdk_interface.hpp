@@ -4,6 +4,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <mutex>
 #include <string>
@@ -18,13 +19,16 @@
 #include <dynamixel_sdk_interface/dynamixel_px_addresses.hpp>
 #include <dynamixel_sdk_interface/dynamixel_sdk_enums.hpp>
 #include <dynamixel_sdk_interface/dynamixel_xx_addresses.hpp>
+#include <dynamixel_sdk_interface/dynamixel_xl320_addresses.hpp>
 
 enum class DXL_MODEL_FAMILY
 {
     PX,
     XX,
     HX,
-    HAX  // PRO H-series with Advanced firmware (R(A)); legacy HX is unchanged.
+    HAX,  // PRO H-series with Advanced firmware (R(A)).
+    XX_LOAD,  // X430 layout with Present Load at address 126.
+    XL320
 };
 
 enum class DXL_CONTROL_ITEM
@@ -88,7 +92,11 @@ enum class DXL_CONTROL_ITEM
     POSITION_TRAJECTORY,
     PRESENT_INPUT_VOLTAGE,
     PRESENT_TEMPERATURE,
-    BACKUP_READY
+    BACKUP_READY,
+    PRESENT_LOAD,
+    MOVING_SPEED,   // XL-320: meaning and units depend on Control Mode.
+    PRESENT_SPEED,  // XL-320: meaning and units depend on Control Mode.
+    MAX_TORQUE
 };
 
 struct DXL_REGISTER_INFO
@@ -167,6 +175,18 @@ struct DXL_DEVICE_INFO
 
 namespace DXL_MODEL_CONSTANTS
 {
+    constexpr uint16_t XL320_MODEL_NUMBER = 350;
+    constexpr uint16_t XL430_W250_MODEL_NUMBER = 1060;
+    constexpr uint16_t XC430_W150_MODEL_NUMBER = 1070;  // Shared with XC430-T150BB.
+    constexpr uint16_t XC430_W240_MODEL_NUMBER = 1080;  // Shared with XC430-T240BB.
+    constexpr uint16_t DUAL_XL430_W250_MODEL_NUMBER = 1090;
+    constexpr uint16_t DUAL_XC430_W250_MODEL_NUMBER = 1160;
+    constexpr uint16_t XL330_M077_MODEL_NUMBER = 1190;
+    constexpr uint16_t XL330_M288_MODEL_NUMBER = 1200;
+    constexpr uint16_t XC330_T181_MODEL_NUMBER = 1210;
+    constexpr uint16_t XC330_T288_MODEL_NUMBER = 1220;
+    constexpr uint16_t XC330_M181_MODEL_NUMBER = 1230;
+    constexpr uint16_t XC330_M288_MODEL_NUMBER = 1240;
     constexpr uint16_t PH54_200_MODEL_NUMBER = 2020;
     constexpr uint16_t PH54_100_MODEL_NUMBER = 2010;
     constexpr uint16_t PH42_020_MODEL_NUMBER = 2000;
@@ -189,6 +209,8 @@ namespace DXL_MODEL_CONSTANTS
     constexpr double HAX_VELOCITY_UNIT_RPM = 0.01;
     constexpr double HAX_CURRENT_UNIT_AMPERE = 0.001;
     constexpr double X_SERIES_12_BIT_POSITION_RESOLUTION = 4096.0;
+    constexpr double XC_XL330_CURRENT_UNIT_AMPERE = 0.001;
+    constexpr double XL320_POSITION_RESOLUTION = 1024.0 * 360.0 / 300.0;
     constexpr double PH54_VELOCITY_UNIT_RPM = 0.01;
     constexpr double LEGACY_H54_VELOCITY_UNIT_RPM = 0.00199234;
     constexpr double COMMON_X_SERIES_VELOCITY_UNIT_RPM = 0.229;
@@ -243,9 +265,17 @@ private:
     bool readGroupSyncRaw(const std::vector<uint8_t>& IDs, uint16_t ADDR, uint8_t SIZE, std::vector<uint32_t>& DATA);
     bool writeControlItemGroup(const std::vector<uint8_t>& IDs, DXL_CONTROL_ITEM item, const std::vector<int32_t>& DATA);
     bool readControlItemGroup(const std::vector<uint8_t>& IDs, DXL_CONTROL_ITEM item, std::vector<int32_t>& DATA);
-    static int32_t decodeRegisterValue(uint32_t value, const DXL_REGISTER_INFO& info);
-    static uint32_t encodeRegisterValue(int32_t value, const DXL_REGISTER_INFO& info);
-    static bool isRegisterValueValid(int32_t value, const DXL_REGISTER_INFO& info);
+    struct RegisterDetails : DXL_REGISTER_INFO
+    {
+        bool sign_magnitude = false;
+        int32_t maximum_value = std::numeric_limits<int32_t>::max();
+    };
+
+    bool resolveRegister(DXL_MODEL_FAMILY family, DXL_CONTROL_ITEM item, RegisterDetails& info) const;
+    bool resolveRegister(uint8_t ID, DXL_CONTROL_ITEM item, RegisterDetails& info) const;
+    static int32_t decodeRegisterValue(uint32_t value, const RegisterDetails& info);
+    static uint32_t encodeRegisterValue(int32_t value, const RegisterDetails& info);
+    static bool isRegisterValueValid(int32_t value, const RegisterDetails& info);
 
 public:
     bool openPort();
@@ -268,6 +298,7 @@ public:
     bool readRegister(uint8_t ID, uint16_t address, uint8_t size, uint32_t& data);
 
     bool getRegisterInfo(DXL_MODEL_FAMILY family, DXL_CONTROL_ITEM item, DXL_REGISTER_INFO& info) const;
+    bool getRegisterInfoForDevice(uint8_t ID, DXL_CONTROL_ITEM item, DXL_REGISTER_INFO& info) const;
     bool supportsControlItem(uint8_t ID, DXL_CONTROL_ITEM item) const;
     bool isControlItemWritable(uint8_t ID, DXL_CONTROL_ITEM item) const;
     bool supportsOperatingMode(uint8_t ID, DXL_OPERATING_MODE mode) const;

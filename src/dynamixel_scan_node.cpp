@@ -1,5 +1,7 @@
 #include <dynamixel_sdk_interface/dynamixel_sdk_interface.hpp>
 
+#include <iomanip>
+
 // Updated 2026-10-07: retain one scan algorithm for both ROS client APIs.
 #if DYNAMIXEL_ROS_VERSION == 2
 #include <rclcpp/rclcpp.hpp>
@@ -56,6 +58,10 @@ const char* familyName(DXL_MODEL_FAMILY family)
             return "PX";
         case DXL_MODEL_FAMILY::XX:
             return "XX";
+        case DXL_MODEL_FAMILY::XX_LOAD:
+            return "XX_LOAD";
+        case DXL_MODEL_FAMILY::XL320:
+            return "XL320";
         case DXL_MODEL_FAMILY::HX:
             return "HX";
         case DXL_MODEL_FAMILY::HAX:
@@ -216,7 +222,7 @@ int main(int argc, char** argv)
                 << " (" << model_number << ")"
                 << ", family=" << familyName(info.family)
                 << ", position_resolution="
-                << static_cast<long long>(info.position_resolution) << " pulse/rev");
+                << std::setprecision(10) << info.position_resolution << " pulse/rev");
         }
         else
         {

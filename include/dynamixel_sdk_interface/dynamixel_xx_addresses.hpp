@@ -77,6 +77,7 @@
 #define ADDR_XX_MOVING_STATUS               123
 #define ADDR_XX_PRESENT_PWM                 124
 #define ADDR_XX_PRESENT_CURRENT             126
+#define ADDR_XX_PRESENT_LOAD                126
 #define ADDR_XX_PRESENT_VELOCITY            128
 #define ADDR_XX_PRESENT_POSITION            132
 #define ADDR_XX_VELOCITY_TRAJECTORY         136
@@ -109,6 +110,7 @@
 #define SIZE_XX_MOVING_STATUS               1
 #define SIZE_XX_PRESENT_PWM                 2
 #define SIZE_XX_PRESENT_CURRENT             2
+#define SIZE_XX_PRESENT_LOAD                2
 #define SIZE_XX_PRESENT_VELOCITY            4
 #define SIZE_XX_PRESENT_POSITION            4
 #define SIZE_XX_VELOCITY_TRAJECTORY         4
@@ -194,6 +196,7 @@ constexpr std::uint16_t MOVING = ADDR_XX_MOVING;
 constexpr std::uint16_t MOVING_STATUS = ADDR_XX_MOVING_STATUS;
 constexpr std::uint16_t PRESENT_PWM = ADDR_XX_PRESENT_PWM;
 constexpr std::uint16_t PRESENT_CURRENT = ADDR_XX_PRESENT_CURRENT;
+constexpr std::uint16_t PRESENT_LOAD = ADDR_XX_PRESENT_LOAD;
 constexpr std::uint16_t PRESENT_VELOCITY = ADDR_XX_PRESENT_VELOCITY;
 constexpr std::uint16_t PRESENT_POSITION = ADDR_XX_PRESENT_POSITION;
 constexpr std::uint16_t VELOCITY_TRAJECTORY = ADDR_XX_VELOCITY_TRAJECTORY;
@@ -225,6 +228,7 @@ constexpr std::uint8_t SIZE_MOVING = SIZE_XX_MOVING;
 constexpr std::uint8_t SIZE_MOVING_STATUS = SIZE_XX_MOVING_STATUS;
 constexpr std::uint8_t SIZE_PRESENT_PWM = SIZE_XX_PRESENT_PWM;
 constexpr std::uint8_t SIZE_PRESENT_CURRENT = SIZE_XX_PRESENT_CURRENT;
+constexpr std::uint8_t SIZE_PRESENT_LOAD = SIZE_XX_PRESENT_LOAD;
 constexpr std::uint8_t SIZE_PRESENT_VELOCITY = SIZE_XX_PRESENT_VELOCITY;
 constexpr std::uint8_t SIZE_PRESENT_POSITION = SIZE_XX_PRESENT_POSITION;
 constexpr std::uint8_t SIZE_VELOCITY_TRAJECTORY = SIZE_XX_VELOCITY_TRAJECTORY;
