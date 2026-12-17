@@ -1,5 +1,6 @@
 #include <dynamixel_sdk_interface/dynamixel_sdk_interface.hpp>
 
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -7,6 +8,7 @@ namespace
 {
     constexpr double TWO_PI = 6.28318530717958647692;
     constexpr uint8_t NO_DEVICE_ID = 0xFF;
+    constexpr std::size_t PROTOCOL2_PACKET_CAPACITY = 1024;  // ROBOTIS SDK packet buffer.
 
     using namespace DXL_MODEL_CONSTANTS;
 
@@ -315,6 +317,27 @@ bool DYNAMIXEL_SDK_INTERFACE::writeRegister(
     return false;
 }
 
+bool DYNAMIXEL_SDK_INTERFACE::writeRegisterBlock(
+    uint8_t id, uint16_t address, std::vector<uint8_t> data)
+{
+    constexpr std::size_t write_overhead = 12;
+    if(id > 252 || data.empty() || data.size() > PROTOCOL2_PACKET_CAPACITY - write_overhead ||
+        address + data.size() > std::numeric_limits<uint16_t>::max() + 1u)
+    {
+        setResult(DXL_INTERFACE_STATUS::INVALID_ARGUMENT, "writeRegisterBlock", id, COMM_TX_FAIL);
+        return false;
+    }
+
+    std::unique_lock<std::timed_mutex> lock(port_mutex_, std::defer_lock);
+    if(!tryLockPort(lock, "writeRegisterBlock", id))
+        return false;
+
+    uint8_t device_error = 0;
+    const int result = packetHandler->writeTxRx(portHandler, id, address,
+        static_cast<uint16_t>(data.size()), data.data(), &device_error);
+    return finishTransaction("writeRegisterBlock", id, result, device_error);
+}
+
 bool DYNAMIXEL_SDK_INTERFACE::writeRegisterTxOnly(
     uint8_t ID,
     uint16_t address,
@@ -550,15 +573,38 @@ bool DYNAMIXEL_SDK_INTERFACE::readGroupSyncRaw(
     uint8_t SIZE,
     std::vector<uint32_t>& DATA)
 {
-    if(SIZE != 1 && SIZE != 2 && SIZE != 4)
+    return readGroupSyncFields(IDs, ADDR, {SIZE}, DATA);
+}
+
+bool DYNAMIXEL_SDK_INTERFACE::readGroupSyncFields(
+    const std::vector<uint8_t>& ids,
+    uint16_t address,
+    const std::vector<uint8_t>& field_sizes,
+    std::vector<uint32_t>& data)
+{
+    constexpr std::size_t max_address = std::numeric_limits<uint16_t>::max();
+    constexpr std::size_t status_overhead = 11;
+    std::size_t block_size = 0;
+    for(auto size : field_sizes)
+    {
+        if(size != 1 && size != 2 && size != 4)
+        {
+            setResult(DXL_INTERFACE_STATUS::INVALID_ARGUMENT, "readGroupSync", NO_DEVICE_ID, COMM_TX_FAIL);
+            return false;
+        }
+        block_size += size;
+    }
+    if(block_size == 0 || address + block_size > max_address + 1 ||
+        block_size + status_overhead > PROTOCOL2_PACKET_CAPACITY ||
+        ids.size() > max_address / (block_size + status_overhead))
     {
         setResult(DXL_INTERFACE_STATUS::INVALID_ARGUMENT, "readGroupSync", NO_DEVICE_ID, COMM_TX_FAIL);
         return false;
     }
 
-    if(IDs.empty())
+    if(ids.empty())
     {
-        DATA.clear();
+        data.clear();
         setResult(DXL_INTERFACE_STATUS::SUCCESS, "readGroupSync", NO_DEVICE_ID, COMM_SUCCESS);
         return true;
     }
@@ -567,12 +613,13 @@ bool DYNAMIXEL_SDK_INTERFACE::readGroupSyncRaw(
     if(!tryLockPort(lock, "readGroupSync", NO_DEVICE_ID))
         return false;
 
-    dynamixel::GroupSyncRead group_sync_read(portHandler, packetHandler, ADDR, SIZE);
-    for(size_t idx = 0; idx < IDs.size(); ++idx)
+    dynamixel::GroupSyncRead group_sync_read(portHandler, packetHandler, address,
+        static_cast<uint16_t>(block_size));
+    for(auto id : ids)
     {
-        if(!group_sync_read.addParam(IDs[idx]))
+        if(!group_sync_read.addParam(id))
         {
-            setResult(DXL_INTERFACE_STATUS::INVALID_ARGUMENT, "readGroupSync.addParam", IDs[idx], COMM_TX_FAIL);
+            setResult(DXL_INTERFACE_STATUS::INVALID_ARGUMENT, "readGroupSync.addParam", id, COMM_TX_FAIL);
             return false;
         }
     }
@@ -581,24 +628,30 @@ bool DYNAMIXEL_SDK_INTERFACE::readGroupSyncRaw(
     if(!finishTransaction("readGroupSync", NO_DEVICE_ID, communication_result))
         return false;
 
-    std::vector<uint32_t> values(IDs.size(), 0);
-    for(size_t idx = 0; idx < IDs.size(); ++idx)
+    std::vector<uint32_t> values;
+    values.reserve(ids.size() * field_sizes.size());
+    for(auto id : ids)
     {
         uint8_t device_error = 0;
-        group_sync_read.getError(IDs[idx], &device_error);
+        group_sync_read.getError(id, &device_error);
         if(device_error != 0)
-            return finishTransaction("readGroupSync", IDs[idx], COMM_SUCCESS, device_error);
+            return finishTransaction("readGroupSync", id, COMM_SUCCESS, device_error);
 
-        if(!group_sync_read.isAvailable(IDs[idx], ADDR, SIZE))
+        if(!group_sync_read.isAvailable(id, address, static_cast<uint16_t>(block_size)))
         {
-            setResult(DXL_INTERFACE_STATUS::COMMUNICATION_ERROR, "readGroupSync.isAvailable", IDs[idx], COMM_RX_FAIL);
+            setResult(DXL_INTERFACE_STATUS::COMMUNICATION_ERROR, "readGroupSync.isAvailable", id, COMM_RX_FAIL);
             return false;
         }
-        values[idx] = group_sync_read.getData(IDs[idx], ADDR, SIZE);
+
+        auto field_address = address;
+        for(auto size : field_sizes)
+        {
+            values.push_back(group_sync_read.getData(id, field_address, size));
+            field_address += size;
+        }
     }
 
-    group_sync_read.clearParam();
-    DATA.swap(values);
+    data.swap(values);
     return true;
 }
 
@@ -2071,11 +2124,44 @@ bool DYNAMIXEL_SDK_INTERFACE::readHardwareErrorStatusGeneral(
     uint8_t ID,
     uint8_t& hardware_error_status)
 {
-    int32_t value = 0;
-    if(!readControlItem(ID, DXL_CONTROL_ITEM::HARDWARE_ERROR_STATUS, value))
+    constexpr auto operation = "readHardwareErrorStatus";
+    RegisterDetails info;
+    if(!resolveRegister(ID, DXL_CONTROL_ITEM::HARDWARE_ERROR_STATUS, info) || info.size != 1)
+    {
+        setResult(DXL_INTERFACE_STATUS::UNSUPPORTED, operation, ID, COMM_NOT_AVAILABLE);
         return false;
-    hardware_error_status = static_cast<uint8_t>(value);
-    return true;
+    }
+
+    std::unique_lock<std::timed_mutex> lock(port_mutex_, std::defer_lock);
+    if(!tryLockPort(lock, operation, ID))
+        return false;
+
+    int communication_result = packetHandler->readTx(portHandler, ID, info.address, info.size);
+    if(communication_result != COMM_SUCCESS)
+        return finishTransaction(operation, ID, communication_result);
+
+    // Use the received packet length to distinguish a register value from an error-only reply.
+    constexpr std::size_t id_index = 4, length_index = 5, error_index = 8, data_index = 9;
+    constexpr uint16_t status_overhead = 4;  // Instruction, error and CRC are included in Length.
+    std::array<uint8_t, PROTOCOL2_PACKET_CAPACITY> packet{};
+    do
+    {
+        communication_result = packetHandler->rxPacket(portHandler, packet.data());
+    } while(communication_result == COMM_SUCCESS && packet[id_index] != ID);
+    if(communication_result != COMM_SUCCESS)
+        return finishTransaction(operation, ID, communication_result);
+
+    const uint16_t length = DXL_MAKEWORD(packet[length_index], packet[length_index + 1]);
+    if(length < status_overhead)
+        return finishTransaction(operation, ID, COMM_RX_CORRUPT);
+    const uint8_t device_error = packet[error_index];
+    if((device_error & ~DXL_PROTOCOL2_ALERT_BIT) != 0)
+        return finishTransaction(operation, ID, COMM_SUCCESS, device_error);
+    if(length != status_overhead + info.size)
+        return finishTransaction(operation, ID, COMM_RX_CORRUPT, device_error);
+
+    hardware_error_status = packet[data_index];
+    return finishTransaction(operation, ID, COMM_SUCCESS);
 }
 
 bool DYNAMIXEL_SDK_INTERFACE::readTorqueEnabledGeneral(uint8_t ID, bool& enabled)

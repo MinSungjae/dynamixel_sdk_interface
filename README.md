@@ -94,14 +94,14 @@ Use the ROS2 launch file:
 
 ```bash
 ros2 launch dynamixel_sdk_interface dynamixel_scan.launch.py \
-  device_name:=/dev/ttyUSB0 baudrate:=4000000 min_id:=1 max_id:=4
+  device_name:=/dev/ttyUSB0 baudrate:=3000000 min_id:=1 max_id:=4
 ```
 
 Or run directly:
 
 ```bash
 ros2 run dynamixel_sdk_interface dynamixel_scan_node --ros-args \
-  -p device_name:=/dev/ttyUSB0 -p baudrate:=4000000 -p min_id:=1 -p max_id:=4
+  -p device_name:=/dev/ttyUSB0 -p baudrate:=3000000 -p min_id:=1 -p max_id:=4
 ```
 
 The following `roslaunch` / `rosrun` examples are for ROS1. ROS1 keeps the
@@ -118,7 +118,7 @@ ls -l /dev/serial/by-id/
 
 roslaunch dynamixel_sdk_interface dynamixel_scan.launch \
   device_name:=/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter-if00-port0 \
-  baudrate:=4000000 \
+  baudrate:=3000000 \
   min_id:=1 \
   max_id:=4
 ```
@@ -128,7 +128,7 @@ The conventional U2D2 path also works:
 ```bash
 roslaunch dynamixel_sdk_interface dynamixel_scan.launch \
   device_name:=/dev/ttyUSB0 \
-  baudrate:=4000000
+  baudrate:=3000000
 ```
 
 Run the executable directly with ROS private parameters if a launch file is not needed:
@@ -136,7 +136,7 @@ Run the executable directly with ROS private parameters if a launch file is not 
 ```bash
 rosrun dynamixel_sdk_interface dynamixel_scan_node \
   _device_name:=/dev/ttyUSB0 \
-  _baudrate:=4000000 \
+  _baudrate:=3000000 \
   _min_id:=0 \
   _max_id:=252
 ```
@@ -146,7 +146,7 @@ Launch arguments:
 | Argument | Default | Meaning |
 | --- | ---: | --- |
 | `device_name` | `/dev/ttyUSB0` | U2D2 or other serial device path |
-| `baudrate` | `4000000` | Bus baud rate in bit/s |
+| `baudrate` | `3000000` | Bus baud rate in bit/s |
 | `min_id` | `0` | Lowest ID included in the report |
 | `max_id` | `252` | Highest ID included in the report |
 | `lock_timeout_ms` | `20` | Maximum wait for the interface port mutex; not a packet timeout |
@@ -173,7 +173,7 @@ The constructor opens the port and applies the requested baud rate. Check `isPor
 #include <cstdint>
 #include <vector>
 
-DYNAMIXEL_SDK_INTERFACE dxl("/dev/ttyUSB0", 4000000);
+DYNAMIXEL_SDK_INTERFACE dxl("/dev/ttyUSB0", 3000000);
 if(!dxl.isPortOpen())
 {
     const DXL_INTERFACE_RESULT result = dxl.getLastResult();

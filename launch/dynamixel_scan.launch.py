@@ -9,7 +9,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 def generate_launch_description():
     arguments = [
         ("device_name", "/dev/ttyUSB0", str),
-        ("baudrate", "4000000", int),
+        ("baudrate", "3000000", int),
         ("min_id", "0", int),
         ("max_id", "252", int),
         ("lock_timeout_ms", "20", int),

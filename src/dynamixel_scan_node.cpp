@@ -117,14 +117,14 @@ int main(int argc, char** argv)
 
 #if DYNAMIXEL_ROS_VERSION == 2
     device_name = private_node->declare_parameter<std::string>("device_name", "/dev/ttyUSB0");
-    baudrate = private_node->declare_parameter<int>("baudrate", 4000000);
+    baudrate = private_node->declare_parameter<int>("baudrate", 3000000);
     min_id = private_node->declare_parameter<int>("min_id", MIN_DYNAMIXEL_ID);
     max_id = private_node->declare_parameter<int>("max_id", MAX_DYNAMIXEL_ID);
     lock_timeout_ms = private_node->declare_parameter<int>("lock_timeout_ms", 20);
     show_missing = private_node->declare_parameter<bool>("show_missing", false);
 #else
     private_node.param<std::string>("device_name", device_name, "/dev/ttyUSB0");
-    private_node.param("baudrate", baudrate, 4000000);
+    private_node.param("baudrate", baudrate, 3000000);
     private_node.param("min_id", min_id, MIN_DYNAMIXEL_ID);
     private_node.param("max_id", max_id, MAX_DYNAMIXEL_ID);
     private_node.param("lock_timeout_ms", lock_timeout_ms, 20);

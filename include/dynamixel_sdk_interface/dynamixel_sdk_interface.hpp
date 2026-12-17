@@ -124,6 +124,8 @@ enum class DXL_INTERFACE_STATUS
     DEVICE_ERROR
 };
 
+constexpr uint8_t DXL_PROTOCOL2_ALERT_BIT = 0x80;
+
 struct DXL_INTERFACE_RESULT
 {
     DXL_INTERFACE_STATUS status;
@@ -294,6 +296,7 @@ public:
     bool reboot(uint8_t ID);
 
     bool writeRegister(uint8_t ID, uint16_t address, uint8_t size, uint32_t data);
+    bool writeRegisterBlock(uint8_t ID, uint16_t address, std::vector<uint8_t> data);
     bool writeRegisterTxOnly(uint8_t ID, uint16_t address, uint8_t size, uint32_t data);
     bool readRegister(uint8_t ID, uint16_t address, uint8_t size, uint32_t& data);
 
@@ -351,6 +354,9 @@ public:
     bool readGroupSync(std::vector<uint8_t> IDs, uint16_t ADDR, uint8_t SIZE, std::vector<uint8_t>& DATA);
     bool readGroupSync(std::vector<uint8_t> IDs, uint16_t ADDR, uint8_t SIZE, std::vector<int16_t>& DATA);
     bool readGroupSync(std::vector<uint8_t> IDs, uint16_t ADDR, uint8_t SIZE, std::vector<int32_t>& DATA);
+    // Read consecutive fields of 1, 2, or 4 bytes in one Sync Read. Raw fields are returned in ID order.
+    bool readGroupSyncFields(const std::vector<uint8_t>& ids, uint16_t address,
+        const std::vector<uint8_t>& field_sizes, std::vector<uint32_t>& data);
 
     bool enableTorqueGeneral(uint8_t ID);
     bool disableTorqueGeneral(uint8_t ID);
@@ -383,6 +389,7 @@ public:
     bool readPresentPositionGeneral(uint8_t ID, int32_t& present_position);
     bool readPresentInputVoltageGeneral(uint8_t ID, uint16_t& present_voltage);
     bool readPresentTemperatureGeneral(uint8_t ID, uint8_t& present_temperature);
+    // The hardware error register can be read even when its status packet carries an Alert.
     bool readHardwareErrorStatusGeneral(uint8_t ID, uint8_t& hardware_error_status);
     bool readTorqueEnabledGeneral(uint8_t ID, bool& enabled);
     bool readMovingGeneral(uint8_t ID, bool& moving);
