@@ -387,6 +387,7 @@ Manual metadata is a fallback; automatic model-number detection is safer when ex
 - Register width, signedness, and read-only access are validated before transmission.
 - Typed convenience functions cover torque, operating mode, watchdog, gains, PWM/current/velocity/position goals, status, and SI-unit conversion.
 - `readRegister()`, `writeRegister()`, and `writeRegisterTxOnly()` expose validated raw-register access for items not yet present in the logical enum.
+- `readRegisterBlockWithAlert()` reads a contiguous diagnostic block and reports a Protocol 2.0 hardware Alert separately. It rejects instruction errors and incomplete replies. Normal checked reads still fail on an Alert.
 - Legacy address-based and Sync Read/Write functions remain available for compatibility.
 
 ## Threading and recovery

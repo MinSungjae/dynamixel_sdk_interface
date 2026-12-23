@@ -389,6 +389,10 @@ public:
     bool readPresentPositionGeneral(uint8_t ID, int32_t& present_position);
     bool readPresentInputVoltageGeneral(uint8_t ID, uint16_t& present_voltage);
     bool readPresentTemperatureGeneral(uint8_t ID, uint8_t& present_temperature);
+    // Diagnostics only. Accept a full data payload with the Protocol 2 Alert bit,
+    // never a truncated reply or an instruction error.
+    bool readRegisterBlockWithAlert(uint8_t id, uint16_t address, uint16_t size,
+        std::vector<uint8_t>& data, bool& alert);
     // The hardware error register can be read even when its status packet carries an Alert.
     bool readHardwareErrorStatusGeneral(uint8_t ID, uint8_t& hardware_error_status);
     bool readTorqueEnabledGeneral(uint8_t ID, bool& enabled);

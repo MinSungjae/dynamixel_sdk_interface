@@ -2132,11 +2132,30 @@ bool DYNAMIXEL_SDK_INTERFACE::readHardwareErrorStatusGeneral(
         return false;
     }
 
+    std::vector<uint8_t> data;
+    bool alert = false;
+    if(!readRegisterBlockWithAlert(ID, info.address, info.size, data, alert))
+        return false;
+    hardware_error_status = data.front();
+    return true;
+}
+
+bool DYNAMIXEL_SDK_INTERFACE::readRegisterBlockWithAlert(
+    uint8_t ID, uint16_t address, uint16_t size, std::vector<uint8_t>& data, bool& alert)
+{
+    constexpr auto operation = "readRegisterBlockWithAlert";
+    if(ID > 252 || size == 0 || size + 11u > PROTOCOL2_PACKET_CAPACITY ||
+       address + size > std::numeric_limits<uint16_t>::max() + 1u)
+    {
+        setResult(DXL_INTERFACE_STATUS::INVALID_ARGUMENT, operation, ID, COMM_TX_FAIL);
+        return false;
+    }
+
     std::unique_lock<std::timed_mutex> lock(port_mutex_, std::defer_lock);
     if(!tryLockPort(lock, operation, ID))
         return false;
 
-    int communication_result = packetHandler->readTx(portHandler, ID, info.address, info.size);
+    int communication_result = packetHandler->readTx(portHandler, ID, address, size);
     if(communication_result != COMM_SUCCESS)
         return finishTransaction(operation, ID, communication_result);
 
@@ -2157,10 +2176,11 @@ bool DYNAMIXEL_SDK_INTERFACE::readHardwareErrorStatusGeneral(
     const uint8_t device_error = packet[error_index];
     if((device_error & ~DXL_PROTOCOL2_ALERT_BIT) != 0)
         return finishTransaction(operation, ID, COMM_SUCCESS, device_error);
-    if(length != status_overhead + info.size)
+    if(length != status_overhead + size)
         return finishTransaction(operation, ID, COMM_RX_CORRUPT, device_error);
 
-    hardware_error_status = packet[data_index];
+    data.assign(packet.begin() + data_index, packet.begin() + data_index + size);
+    alert = (device_error & DXL_PROTOCOL2_ALERT_BIT) != 0;
     return finishTransaction(operation, ID, COMM_SUCCESS);
 }
 
